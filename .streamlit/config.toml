@@ -1,0 +1,47 @@
+# Streamlit Configuration
+# This configuration disables external connections that may be blocked by firewalls
+
+[browser]
+# Disable usage statistics collection (prevents connection to checkip.amazonaws.com)
+gatherUsageStats = false
+
+[server]
+# Run in headless mode (no browser popup)
+headless = true
+
+# SECURITY: CORS and XSRF protection are ENABLED by default for production safety.
+# For local development ONLY, you can temporarily disable via environment variables:
+#   export STREAMLIT_SERVER_ENABLE_CORS=false
+#   export STREAMLIT_SERVER_ENABLE_XSRF_PROTECTION=false
+# Do NOT disable these when deploying to production or exposing on a network.
+enableCORS = true
+enableXsrfProtection = true
+
+# Port configuration
+port = 8501
+
+[client]
+# Minimal toolbar mode
+toolbarMode = "minimal"
+
+# Show error details for debugging
+showErrorDetails = true
+
+[runner]
+# Faster script rerun
+fastReruns = true
+
+# Magic commands enabled
+magicEnabled = true
+
+[logger]
+# Log level
+level = "info"
+
+[theme]
+# Optional: Define a custom theme
+# primaryColor = "#F63366"
+# backgroundColor = "#FFFFFF"
+# secondaryBackgroundColor = "#F0F2F6"
+# textColor = "#262730"
+# font = "sans serif"

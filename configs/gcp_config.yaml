@@ -1,0 +1,97 @@
+# GCP Integration Configuration for VSML Fine-Tuning
+
+# Authentication
+gcp:
+  # Authentication method: "oauth" or "service_account"
+  auth_type: "service_account"
+  
+  # Path to OAuth client secrets (for OAuth flow)
+  client_secrets_file: null
+  
+  # Path to service account key JSON (for service account auth)
+  service_account_file: null
+  
+  # GCP project ID
+  project_id: null
+  
+  # Default region and zone
+  default_region: "us-central1"
+  default_zone: "us-central1-a"
+  
+  # Storage bucket for training artifacts
+  storage_bucket: null
+
+# Default VM configurations
+vm_defaults:
+  # Standard CPU training
+  cpu:
+    machine_type: "n1-standard-4"
+    disk_size_gb: 100
+    gpu_type: null
+    gpu_count: 0
+    preemptible: false
+  
+  # GPU training (T4)
+  gpu_t4:
+    machine_type: "n1-standard-4"
+    disk_size_gb: 100
+    gpu_type: "nvidia-tesla-t4"
+    gpu_count: 1
+    preemptible: false
+  
+  # High-end GPU training (V100)
+  gpu_v100:
+    machine_type: "n1-standard-8"
+    disk_size_gb: 200
+    gpu_type: "nvidia-tesla-v100"
+    gpu_count: 1
+    preemptible: false
+  
+  # Cost-optimized preemptible
+  preemptible_gpu:
+    machine_type: "n1-standard-4"
+    disk_size_gb: 100
+    gpu_type: "nvidia-tesla-t4"
+    gpu_count: 1
+    preemptible: true
+
+# Training orchestration
+training:
+  # Default timeout for training jobs (hours)
+  default_timeout_hours: 24
+  
+  # Maximum retries for failed jobs
+  max_retries: 3
+  
+  # Environment setup script
+  startup_script: |
+    #!/bin/bash
+    sudo apt-get update
+    sudo apt-get install -y python3-pip git
+    git clone https://github.com/ajay-sai/VSML_Fine_Tuning.git
+    cd VSML_Fine_Tuning
+    pip3 install -r requirements.txt
+  
+  # Results storage path in GCS
+  results_path: "training_results"
+
+# API server configuration
+api:
+  host: "0.0.0.0"
+  port: 8000
+  workers: 4
+  reload: false
+  
+  # CORS settings
+  cors_origins:
+    - "http://localhost:8501"  # Streamlit default
+    - "http://localhost:3000"
+  
+  # Session timeout (seconds)
+  session_timeout: 3600
+
+# Logging
+logging:
+  level: "INFO"
+  format: "%(asctime)s - %(name)s - %(levelname)s - %(message)s"
+  file: "logs/gcp_backend.log"

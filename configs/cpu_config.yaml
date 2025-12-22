@@ -1,0 +1,28 @@
+# CPU-friendly "Real" Run
+# Uses SmolLM2-135M (a real, working Llama-based model) so generation makes sense.
+# Increased samples and sequence length for a more realistic workload.
+
+model:
+  name: "HuggingFaceTB/SmolLM2-135M-Instruct"
+  trust_remote_code: false
+
+lora:
+  r: 8
+  lora_alpha: 32
+  lora_dropout: 0.05
+  target_modules: ["q_proj", "v_proj", "k_proj", "o_proj"]
+
+dataset:
+  name: "tatsu-lab/alpaca"
+  split: "train"
+  max_samples: 50
+
+training:
+  output_dir: "./outputs/lora_cpu_real"
+  num_train_epochs: 1
+  per_device_train_batch_size: 1
+  gradient_accumulation_steps: 4
+  learning_rate: 0.0002
+  max_seq_length: 256
+  logging_steps: 5
+  save_steps: 50

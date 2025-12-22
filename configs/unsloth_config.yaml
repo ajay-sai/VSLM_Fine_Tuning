@@ -1,0 +1,94 @@
+# Unsloth Fine-Tuning Configuration
+# Unsloth provides 2-5x faster training and 80% less memory usage
+# Reference: https://docs.unsloth.ai/get-started/fine-tuning-llms-guide/tutorial-how-to-finetune-llama-3-and-use-in-ollama
+
+model:
+  # Use Unsloth's pre-quantized models for faster loading
+  # Options: "unsloth/tinyllama-bnb-4bit", "unsloth/llama-3-8b-bnb-4bit", 
+  #          "unsloth/mistral-7b-bnb-4bit", "unsloth/Phi-3-mini-4k-instruct"
+  name: "unsloth/tinyllama-bnb-4bit"
+  trust_remote_code: false
+
+unsloth:
+  # Maximum sequence length (longer = more context, slower training)
+  max_seq_length: 2048
+  
+  # LoRA configuration (optimized by Unsloth)
+  # Reference: https://docs.unsloth.ai/get-started/fine-tuning-llms-guide/lora-hyperparameters-guide
+  r: 16  # LoRA rank (8-64 typical, higher = better quality but slower)
+  lora_alpha: 16  # Scaling factor (typically same as r or 2*r)
+  lora_dropout: 0  # Dropout (0 recommended by Unsloth for better convergence)
+  
+  # Target modules (None = auto-detect, recommended)
+  target_modules: null
+  
+  # Quantization settings
+  load_in_4bit: true  # Use 4-bit quantization (80% memory reduction)
+  dtype: null  # null = auto-detect (float16 or bfloat16)
+  
+  # Gradient checkpointing (memory vs speed tradeoff)
+  # Options: "unsloth" (recommended, 30% less memory), true, false
+  use_gradient_checkpointing: "unsloth"
+  
+  # Advanced LoRA options
+  use_rslora: false  # Rank Stabilized LoRA (experimental)
+  random_state: 3407  # Random seed for reproducibility
+  loftq_config: null  # LoftQ quantization (optional)
+
+dataset:
+  name: "tatsu-lab/alpaca"
+  split: "train"
+  max_samples: 100  # Use subset for faster experimentation
+
+training:
+  output_dir: "./outputs/unsloth"
+  num_train_epochs: 1
+  
+  # Batch size configuration
+  per_device_train_batch_size: 2  # Adjust based on GPU memory
+  gradient_accumulation_steps: 4  # Effective batch size = 2 * 4 = 8
+  
+  # Learning rate and scheduler
+  learning_rate: 0.0002  # 2e-4 is a good starting point
+  lr_scheduler_type: "linear"  # Options: "linear", "cosine", "constant"
+  warmup_steps: 5  # Number of warmup steps
+  
+  # Optimization
+  max_steps: -1  # -1 = use num_train_epochs
+  weight_decay: 0.01
+  max_grad_norm: 1.0
+  
+  # Sequence packing (3x faster training)
+  # Reference: https://docs.unsloth.ai/new/3x-faster-training-packing
+  packing: false  # Set to true for 3x speedup (experimental)
+  
+  # Logging and checkpointing
+  logging_steps: 5
+  save_steps: 50
+  save_total_limit: 3
+  
+  # Optimizer (Unsloth uses optimized 8-bit Adam)
+  optim: "adamw_8bit"
+  
+evaluation:
+  eval_steps: 100
+  eval_dataset_size: 100
+
+logging:
+  report_to: "none"
+  logging_dir: "./logs/unsloth"
+
+seed: 3407  # Unsloth recommended seed
+
+# Mobile deployment settings
+mobile_export:
+  # Export format: "gguf" (recommended) or "onnx"
+  format: "gguf"
+  
+  # GGUF quantization method
+  # Options: "q4_k_m" (recommended), "q5_k_m", "q8_0", "f16"
+  # Reference: https://docs.unsloth.ai/new/deploy-llms-phone
+  quantization: "q4_k_m"
+  
+  # Output path for mobile model
+  output_path: "./outputs/unsloth/mobile"

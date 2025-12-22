@@ -1,0 +1,31 @@
+{
+	"version": "2.0.0",
+	"tasks": [
+		{
+			"label": "Run Chainlit UI",
+			"type": "shell",
+			"command": "chainlit",
+			"args": [
+				"run",
+				"chainlit_app.py",
+				"-w"
+			],
+			"isBackground": true,
+			"problemMatcher": [],
+			"group": "test"
+		},
+		{
+			"label": "Run Chainlit UI (Venv)",
+			"type": "shell",
+			"command": "c:\\Users\\ASM385X\\VSML_Fine_Tuning\\VSML_Fine_Tuning\\.venv\\Scripts\\chainlit.exe",
+			"args": [
+				"run",
+				"chainlit_app.py",
+				"-w"
+			],
+			"isBackground": true,
+			"problemMatcher": [],
+			"group": "test"
+		}
+	]
+}

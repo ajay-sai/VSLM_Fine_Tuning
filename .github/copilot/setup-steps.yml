@@ -1,0 +1,64 @@
+# GitHub Copilot Actions Setup Steps
+# This file configures the environment before the firewall is enabled
+# See: https://docs.github.com/en/copilot/how-tos/use-copilot-agents/coding-agent/customize-the-agent-environment
+
+name: Setup Environment for VSML Fine-Tuning
+
+# Configure environment variables to disable external connections for Streamlit
+env:
+  # Disable Streamlit metrics and external IP detection
+  STREAMLIT_BROWSER_GATHER_USAGE_STATS: "false"
+  STREAMLIT_SERVER_ENABLE_CORS: "false"
+  STREAMLIT_SERVER_ENABLE_XSRF_PROTECTION: "false"
+  STREAMLIT_SERVER_HEADLESS: "true"
+  # Disable Hugging Face telemetry
+  HF_HUB_DISABLE_TELEMETRY: "1"
+  HF_HUB_OFFLINE: "0"
+
+steps:
+  # Step 1: Install Python dependencies
+  - name: Install Python dependencies
+    run: |
+      python -m pip install --upgrade pip
+      pip install streamlit pandas pyyaml datasets huggingface-hub
+
+  # Step 2: Create Streamlit config to disable external connections
+  - name: Configure Streamlit
+    run: |
+      mkdir -p ~/.streamlit
+      cat > ~/.streamlit/config.toml << 'EOF'
+      [browser]
+      gatherUsageStats = false
+      
+      [server]
+      headless = true
+      enableCORS = false
+      enableXsrfProtection = false
+      
+      [client]
+      toolbarMode = "minimal"
+      showErrorDetails = false
+      EOF
+
+  # Step 3: Pre-cache a small dataset to avoid runtime downloads
+  - name: Pre-cache minimal dataset
+    run: |
+      python -c "
+      from datasets import load_dataset
+      from huggingface_hub.utils import disable_progress_bars
+      
+      # Disable progress bars for cleaner logs
+      disable_progress_bars()
+      
+      print('Pre-caching a small slice of the Alpaca dataset...')
+      # Download and cache 100 samples of the Alpaca dataset as minimum
+      ds = load_dataset('tatsu-lab/alpaca', split='train[:100]')
+      print(f'Cached {len(ds)} samples from tatsu-lab/alpaca for offline testing')
+      "
+
+  # Step 4: Verify installation
+  - name: Verify installation
+    run: |
+      python -c "import streamlit; print(f'Streamlit version: {streamlit.__version__}')"
+      python -c "import pandas; print(f'Pandas version: {pandas.__version__}')"
+      echo "Environment setup complete"

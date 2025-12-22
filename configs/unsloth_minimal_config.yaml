@@ -1,0 +1,83 @@
+# Unsloth Minimal Memory Configuration
+# Optimized for systems with <8GB RAM/VRAM
+# This config prioritizes minimal memory usage over training speed
+# Reference: https://docs.unsloth.ai/get-started/fine-tuning-llms-guide/tutorial-how-to-finetune-llama-3-and-use-in-ollama
+
+model:
+  # Use Unsloth's pre-quantized 4-bit model (smallest memory footprint)
+  name: "unsloth/tinyllama-bnb-4bit"
+  trust_remote_code: false
+
+unsloth:
+  # Reduced sequence length for minimal memory (512 instead of 2048)
+  max_seq_length: 512
+  
+  # LoRA configuration
+  r: 8  # Lower rank reduces memory (8 instead of 16)
+  lora_alpha: 16
+  lora_dropout: 0  # 0 recommended by Unsloth for better convergence
+  
+  # Target modules (None = auto-detect)
+  target_modules: null
+  
+  # Quantization settings
+  load_in_4bit: true  # Essential for memory reduction
+  dtype: null  # Auto-detect (float16 or bfloat16)
+  
+  # Gradient checkpointing (memory vs speed tradeoff)
+  use_gradient_checkpointing: "unsloth"  # 30% less memory
+  
+  # Advanced options
+  use_rslora: false
+  random_state: 3407
+  loftq_config: null
+
+dataset:
+  name: "tatsu-lab/alpaca"
+  split: "train"
+  max_samples: 50  # Minimal samples for quick validation (50 instead of 100)
+
+training:
+  output_dir: "./outputs/unsloth_minimal"
+  num_train_epochs: 1  # Single epoch for quick validation
+  
+  # Minimal batch configuration
+  per_device_train_batch_size: 1  # Absolute minimum (1 instead of 2)
+  gradient_accumulation_steps: 4  # Effective batch = 1 * 4 = 4
+  
+  # Learning rate and scheduler
+  learning_rate: 0.0002
+  lr_scheduler_type: "linear"
+  warmup_steps: 5
+  
+  # Optimization
+  max_steps: 20  # Limit steps for quick validation
+  weight_decay: 0.01
+  max_grad_norm: 1.0
+  
+  # Sequence packing disabled for minimal memory
+  packing: false
+  
+  # Logging and checkpointing
+  logging_steps: 5
+  save_steps: 100  # Save only at the end
+  save_total_limit: 1  # Keep only 1 checkpoint
+  
+  # Optimizer (8-bit for memory efficiency)
+  optim: "adamw_8bit"
+  
+evaluation:
+  eval_steps: 100
+  eval_dataset_size: 10  # Minimal eval set
+
+logging:
+  report_to: "none"
+  logging_dir: "./logs/unsloth_minimal"
+
+seed: 3407
+
+# Mobile deployment settings
+mobile_export:
+  format: "gguf"
+  quantization: "q4_k_m"
+  output_path: "./outputs/unsloth_minimal/mobile"

@@ -1,0 +1,55 @@
+# QLoRA Configuration (Quantized LoRA)
+
+model:
+  name: "HuggingFaceTB/SmolLM2-135M-Instruct"
+  trust_remote_code: false
+
+quantization:
+  load_in_4bit: true
+  bnb_4bit_compute_dtype: "float16"
+  bnb_4bit_quant_type: "nf4"
+  bnb_4bit_use_double_quant: true
+
+lora:
+  r: 8
+  lora_alpha: 16
+  lora_dropout: 0.05
+  target_modules:
+    - q_proj
+    - v_proj
+    - k_proj
+    - o_proj
+  bias: "none"
+  task_type: "CAUSAL_LM"
+
+dataset:
+  name: "tatsu-lab/alpaca"
+  split: "train"
+  max_samples: 50
+
+training:
+  output_dir: "./outputs/qlora"
+  num_train_epochs: 1
+  per_device_train_batch_size: 1
+  gradient_accumulation_steps: 4
+  learning_rate: 0.0002
+  max_seq_length: 256
+  logging_steps: 5
+  save_steps: 50
+  save_total_limit: 3
+  warmup_ratio: 0.03
+  lr_scheduler_type: "cosine"
+  fp16: false
+  bf16: false
+  optim: "adamw_torch"
+  gradient_checkpointing: true
+
+evaluation:
+  eval_steps: 100
+  eval_dataset_size: 100
+
+logging:
+  report_to: "none"
+  logging_dir: "./logs/qlora"
+
+seed: 42
