@@ -26,60 +26,32 @@ import logging
 # --- PATCH: Fix Triton/Torch compatibility (Issue #1) ---
 # TorchInductor kernel compilation uses Triton, which has version-dependent imports.
 # Torch 2.9.1 + Triton 3.5.1 fail with: ImportError: cannot import name 'AttrsDescriptor'
-# This patch works at MULTIPLE levels including subprocess isolation.
-
-# Step 1: Create Triton compatibility shim class FIRST (before any imports)
-class _AttrsDescriptorCompat:
-    """Compatibility shim for Triton's AttrsDescriptor across versions.
-    
-    Triton 3.5.1 moved or removed AttrsDescriptor from the compiler module.
-    This class handles both old and new Triton versions gracefully and is
-    injected at the module level to work across subprocesses.
-    """
-    def __init__(self, *args, **kwargs):
-        pass
-    
-    def __call__(self, *args, **kwargs):
-        return self
-    
-    def __getattr__(self, name):
-        # Return a no-op function for any attribute access
-        return lambda *args, **kwargs: None
-
-# Step 2: Inject the shim into triton BEFORE code generation (this is critical)
+#
+# PRIMARY FIX: sitecustomize.py patches Triton globally before any code runs
+# This ensures the patch applies to subprocesses spawned by TorchInductor.
+# See: sitecustomize.py in repository root
+#
+# SECONDARY FIX: Additional module-level patch for safety
 try:
     import triton.compiler.compiler
     import triton.backends.compiler
     
-    # Patch both locations where Triton might look for AttrsDescriptor
-    # This ensures the shim is available to subprocesses spawned by TorchInductor
-    if hasattr(triton.backends.compiler, "AttrsDescriptor"):
-        # If it exists in backends, use it
-        triton.compiler.compiler.AttrsDescriptor = triton.backends.compiler.AttrsDescriptor
-    else:
-        # Create and inject compat shim into BOTH modules
-        # This ensures it's available whether imported from compiler or backends
-        compat_shim = _AttrsDescriptorCompat()
-        triton.compiler.compiler.AttrsDescriptor = compat_shim
-        triton.backends.compiler.AttrsDescriptor = compat_shim
+    # Create compatibility shim for Triton 3.5.1
+    class _AttrsDescriptorCompat:
+        """Compatibility shim for Triton's AttrsDescriptor across versions."""
+        def __init__(self, *args, **kwargs):
+            pass
+        def __call__(self, *args, **kwargs):
+            return self
+        def __getattr__(self, name):
+            return lambda *args, **kwargs: None
+    
+    # Ensure both modules have AttrsDescriptor available
+    if not hasattr(triton.compiler.compiler, "AttrsDescriptor"):
+        triton.compiler.compiler.AttrsDescriptor = _AttrsDescriptorCompat()
+    if not hasattr(triton.backends.compiler, "AttrsDescriptor"):
+        triton.backends.compiler.AttrsDescriptor = triton.compiler.compiler.AttrsDescriptor
         
-except (ImportError, AttributeError):
-    pass
-
-# Step 3: Disable torch.compile/TorchInductor globally
-try:
-    import torch
-    # Disable dynamic compilation entirely - this is the most reliable fix
-    torch._C._jit_set_profiling_mode(False)
-    torch._C._jit_set_profiling_executor(False)
-except (ImportError, AttributeError):
-    pass
-
-# Step 4: Suppress TorchInductor errors and verbose logging
-try:
-    import torch._dynamo.config
-    torch._dynamo.config.suppress_errors = True
-    torch._dynamo.config.verbose = False
 except (ImportError, AttributeError):
     pass
 # -----------------------------------------------------------------------
