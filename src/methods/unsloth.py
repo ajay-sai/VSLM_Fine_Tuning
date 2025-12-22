@@ -8,26 +8,35 @@ References:
 - https://docs.unsloth.ai/get-started/fine-tuning-llms-guide/tutorial-how-to-finetune-llama-3-and-use-in-ollama
 """
 
+# --- IMPORTANT: Import unsloth BEFORE any transformers/peft imports ---
+try:
+    import unsloth
+    _unsloth_available = True
+except ImportError:
+    _unsloth_available = False
+# -----------------------------------------------------------------------
+
 import torch
 from typing import Optional, Union, List
 import logging
 from unittest.mock import MagicMock
 
-# --- PATCH: Fix Triton/Torch compatibility on Windows ---
+# --- PATCH: Fix Triton/Torch compatibility ---
 try:
     import triton.compiler.compiler
-    if not hasattr(triton.compiler.compiler, "AttrsDescriptor"):
-        triton.compiler.compiler.AttrsDescriptor = MagicMock()
-except ImportError:
-    pass
-
-try:
     import triton.backends.compiler
+    
+    # Try to get AttrsDescriptor from the correct module
+    if hasattr(triton.backends.compiler, "AttrsDescriptor"):
+        triton.compiler.compiler.AttrsDescriptor = triton.backends.compiler.AttrsDescriptor
+    elif not hasattr(triton.compiler.compiler, "AttrsDescriptor"):
+        triton.compiler.compiler.AttrsDescriptor = MagicMock()
+        
     if not hasattr(triton.backends.compiler, "AttrsDescriptor"):
         triton.backends.compiler.AttrsDescriptor = MagicMock()
 except ImportError:
     pass
-# --------------------------------------------------------
+# ----------------------------------------------------
 
 logger = logging.getLogger(__name__)
 
@@ -87,14 +96,14 @@ class UnslothTrainer:
         self.trainer = None
         
         # Check if unsloth is available
-        try:
-            from unsloth import FastLanguageModel
-            self.FastLanguageModel = FastLanguageModel
-        except ImportError:
+        if not _unsloth_available:
             raise ImportError(
                 "Unsloth is not installed. Please install it with:\n"
                 "pip install 'unsloth[colab-new] @ git+https://github.com/unslothai/unsloth.git'"
             )
+        
+        from unsloth import FastLanguageModel
+        self.FastLanguageModel = FastLanguageModel
     
     def load_model(self) -> None:
         """Load model and tokenizer using Unsloth's FastLanguageModel.
