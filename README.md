@@ -1,5 +1,7 @@
 # VSML Fine-Tuning: Master Modular Fine-Tuning for Small LLMs
 
+> ⭐ **v2.0 UPDATE**: Now following **official Unsloth patterns** from [docs.unsloth.ai](https://docs.unsloth.ai/). See [OFFICIAL_UNSLOTH_GUIDE.md](OFFICIAL_UNSLOTH_GUIDE.md) for the recommended approach.
+
 [![Python 3.8+](https://img.shields.io/badge/python-3.8+-blue.svg)](https://www.python.org/downloads/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 [![GCP Integration](https://img.shields.io/badge/GCP-Integrated-4285F4?logo=google-cloud)](docs/GCP_INTEGRATION.md)
