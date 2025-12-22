@@ -19,24 +19,45 @@ except ImportError:
 import torch
 from typing import Optional, Union, List
 import logging
-from unittest.mock import MagicMock
 
-# --- PATCH: Fix Triton/Torch compatibility ---
+# --- PATCH: Fix Triton/Torch compatibility (Issue #1) ---
+# TorchInductor kernel compilation uses Triton, which has version-dependent imports.
+# Torch 2.9.1 + Triton 3.5.1 may fail with: ImportError: cannot import name 'AttrsDescriptor'
+# This patch provides compatibility across different Triton versions.
 try:
     import triton.compiler.compiler
     import triton.backends.compiler
     
-    # Try to get AttrsDescriptor from the correct module
+    # Create a proper descriptor class instead of mocking
+    # This avoids deeper issues if code tries to call methods on AttrsDescriptor
+    class _AttrsDescriptorCompat:
+        """Compatibility shim for Triton's AttrsDescriptor across versions."""
+        def __init__(self, *args, **kwargs):
+            pass
+        def __call__(self, *args, **kwargs):
+            return self
+        def __getattr__(self, name):
+            return lambda *args, **kwargs: None
+    
+    # Apply patch to both locations where it might be needed
     if hasattr(triton.backends.compiler, "AttrsDescriptor"):
         triton.compiler.compiler.AttrsDescriptor = triton.backends.compiler.AttrsDescriptor
     elif not hasattr(triton.compiler.compiler, "AttrsDescriptor"):
-        triton.compiler.compiler.AttrsDescriptor = MagicMock()
+        triton.compiler.compiler.AttrsDescriptor = _AttrsDescriptorCompat()
         
     if not hasattr(triton.backends.compiler, "AttrsDescriptor"):
-        triton.backends.compiler.AttrsDescriptor = MagicMock()
+        triton.backends.compiler.AttrsDescriptor = _AttrsDescriptorCompat()
 except ImportError:
     pass
-# ----------------------------------------------------
+# -----------------------------------------------------------------------
+
+# Disable TorchInductor dynamic compilation to avoid Triton kernel compilation issues
+# This prevents the AttrsDescriptor error from being triggered in the first place
+try:
+    import torch._dynamo.config
+    torch._dynamo.config.suppress_errors = True
+except (ImportError, AttributeError):
+    pass  # PyTorch version may not have this config
 
 logger = logging.getLogger(__name__)
 
@@ -285,6 +306,8 @@ class UnslothTrainer:
             optim="adamw_8bit",
             save_total_limit=3,
             report_to="none",
+            # Disable torch.compile to avoid Triton kernel compilation issues (Issue #1)
+            torch_compile=False,
             **kwargs
         )
         

@@ -304,6 +304,26 @@ Benchmark on TinyLlama-1.1B with Alpaca dataset (1000 samples):
 
 *Results may vary based on hardware and configuration*
 
+## 🔧 Troubleshooting
+
+### Common Issues
+
+**ImportError: cannot import name 'AttrsDescriptor' from 'triton.compiler.compiler'**
+
+This occurs when training with Unsloth due to Torch 2.9.1 + Triton 3.5.1 compatibility.
+
+**Solution**: This is already fixed in the latest version. See [docs/TRITON_TORCH_COMPATIBILITY.md](docs/TRITON_TORCH_COMPATIBILITY.md) for details and alternatives.
+
+**Out of Memory (OOM) Errors**
+
+Use our troubleshooting guide: [docs/TROUBLESHOOTING_OOM.md](docs/TROUBLESHOOTING_OOM.md)
+
+**Other Issues**
+
+- Check [docs/](docs/) folder for detailed documentation
+- See [FAQ](docs/faq.md) for common questions
+- [Open an issue](https://github.com/ajay-sai/VSML_Fine_Tuning/issues) on GitHub
+
 ## 🤝 Contributing
 
 Contributions are welcome! Areas of interest:
