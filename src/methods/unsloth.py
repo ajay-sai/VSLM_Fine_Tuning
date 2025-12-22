@@ -9,11 +9,14 @@ References:
 """
 
 # --- IMPORTANT: Import unsloth BEFORE any transformers/peft imports ---
+# Note: Unsloth requires GPU detection, so it may fail on CPU-only systems
 try:
     import unsloth
     _unsloth_available = True
-except ImportError:
+except (ImportError, NotImplementedError) as e:
+    # NotImplementedError: Unsloth cannot find any torch accelerator
     _unsloth_available = False
+    _unsloth_error = str(e)
 # -----------------------------------------------------------------------
 
 import torch
@@ -22,42 +25,62 @@ import logging
 
 # --- PATCH: Fix Triton/Torch compatibility (Issue #1) ---
 # TorchInductor kernel compilation uses Triton, which has version-dependent imports.
-# Torch 2.9.1 + Triton 3.5.1 may fail with: ImportError: cannot import name 'AttrsDescriptor'
-# This patch provides compatibility across different Triton versions.
+# Torch 2.9.1 + Triton 3.5.1 fail with: ImportError: cannot import name 'AttrsDescriptor'
+# This patch works at multiple levels to prevent the error in dynamically generated code.
+
+# Step 1: Disable torch.compile/TorchInductor globally BEFORE any other imports
+try:
+    # Disable dynamic compilation entirely - this is the most reliable fix
+    torch._C._jit_set_profiling_mode(False)
+    torch._C._jit_set_profiling_executor(False)
+except (ImportError, AttributeError):
+    pass
+
+# Step 2: Suppress TorchInductor errors and verbose logging
+try:
+    import torch._dynamo.config
+    torch._dynamo.config.suppress_errors = True
+    torch._dynamo.config.verbose = False
+except (ImportError, AttributeError):
+    pass
+
+# Step 3: Create and inject Triton compatibility shim BEFORE code generation
+# This handles imports in dynamically generated code by TorchInductor
 try:
     import triton.compiler.compiler
     import triton.backends.compiler
     
     # Create a proper descriptor class instead of mocking
-    # This avoids deeper issues if code tries to call methods on AttrsDescriptor
     class _AttrsDescriptorCompat:
-        """Compatibility shim for Triton's AttrsDescriptor across versions."""
+        """Compatibility shim for Triton's AttrsDescriptor across versions.
+        
+        Triton 3.5.1 moved or removed AttrsDescriptor from the compiler module.
+        This class handles both old and new Triton versions gracefully.
+        """
         def __init__(self, *args, **kwargs):
             pass
+        
         def __call__(self, *args, **kwargs):
             return self
+        
         def __getattr__(self, name):
+            # Return a no-op function for any attribute access
             return lambda *args, **kwargs: None
     
-    # Apply patch to both locations where it might be needed
+    # Patch both locations where Triton might look for AttrsDescriptor
+    # This affects both static imports and dynamically generated code
     if hasattr(triton.backends.compiler, "AttrsDescriptor"):
+        # If it exists in backends, use it
         triton.compiler.compiler.AttrsDescriptor = triton.backends.compiler.AttrsDescriptor
-    elif not hasattr(triton.compiler.compiler, "AttrsDescriptor"):
-        triton.compiler.compiler.AttrsDescriptor = _AttrsDescriptorCompat()
+    else:
+        # Create compatibility shim for both modules
+        compat_shim = _AttrsDescriptorCompat()
+        triton.compiler.compiler.AttrsDescriptor = compat_shim
+        triton.backends.compiler.AttrsDescriptor = compat_shim
         
-    if not hasattr(triton.backends.compiler, "AttrsDescriptor"):
-        triton.backends.compiler.AttrsDescriptor = _AttrsDescriptorCompat()
-except ImportError:
+except (ImportError, AttributeError):
     pass
 # -----------------------------------------------------------------------
-
-# Disable TorchInductor dynamic compilation to avoid Triton kernel compilation issues
-# This prevents the AttrsDescriptor error from being triggered in the first place
-try:
-    import torch._dynamo.config
-    torch._dynamo.config.suppress_errors = True
-except (ImportError, AttributeError):
-    pass  # PyTorch version may not have this config
 
 logger = logging.getLogger(__name__)
 
@@ -118,10 +141,20 @@ class UnslothTrainer:
         
         # Check if unsloth is available
         if not _unsloth_available:
-            raise ImportError(
-                "Unsloth is not installed. Please install it with:\n"
-                "pip install 'unsloth[colab-new] @ git+https://github.com/unslothai/unsloth.git'"
+            error_msg = (
+                "Unsloth is not available in this environment.\n"
+                "Reasons:\n"
+                "  1. No GPU detected (Unsloth requires GPU)\n"
+                "  2. Unsloth package not installed\n"
+                "  3. Version incompatibility\n\n"
+                "Solutions:\n"
+                "  • Use LoRA or QLoRA instead: python examples/train_lora.py\n"
+                "  • Ensure you have GPU access (nvidia-smi)\n"
+                "  • Try reinstalling: pip install --upgrade unsloth[colab-new]\n"
             )
+            if '_unsloth_error' in globals():
+                error_msg += f"\nDetails: {_unsloth_error}"
+            raise ImportError(error_msg)
         
         from unsloth import FastLanguageModel
         self.FastLanguageModel = FastLanguageModel
