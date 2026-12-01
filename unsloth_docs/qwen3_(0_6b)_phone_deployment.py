@@ -1,3 +1,4 @@
+import subprocess
 # -*- coding: utf-8 -*-
 """Qwen3_(0_6B)-Phone_Deployment.ipynb
 
@@ -232,32 +233,19 @@ model.save_pretrained_torchao("phone_model", tokenizer = tokenizer)
 """We then use Executorch's Qwen3 conversion process"""
 
 # Convert the weight checkpoint state dict keys to one that ExecuTorch expects
-!python -m executorch.examples.models.qwen3.convert_weights \
-    "phone_model" pytorch_model_converted.bin
+subprocess.run('python -m executorch.examples.models.qwen3.convert_weights "phone_model" pytorch_model_converted.bin', shell=True, check=True)
 
 # Download model config from ExecuTorch repo
-!curl -L -o 0.6B_config.json https://raw.githubusercontent.com/pytorch/executorch/main/examples/models/qwen3/config/0_6b_config.json
+subprocess.run('curl -L -o 0.6B_config.json https://raw.githubusercontent.com/pytorch/executorch/main/examples/models/qwen3/config/0_6b_config.json', shell=True, check=True)
 
 """And finally we export to a .pte file which can be used for deployment"""
 
 # Export to ExecuTorch pte file
-!python -m executorch.examples.models.llama.export_llama \
-    --model "qwen3_0_6b" \
-    --checkpoint pytorch_model_converted.bin \
-    --params 0.6B_config.json \
-    --output_name qwen3_0.6B_model.pte \
-    -kv \
-    --use_sdpa_with_kv_cache \
-    -X \
-    --xnnpack-extended-ops \
-    --max_context_length 1024 \
-    --max_seq_length 128 \
-    --dtype fp32 \
-    --metadata '{"get_bos_id":199999, "get_eos_ids":[200020,199999]}'
+subprocess.run('python -m executorch.examples.models.llama.export_llama --model "qwen3_0_6b" --checkpoint pytorch_model_converted.bin --params 0.6B_config.json --output_name qwen3_0.6B_model.pte -kv --use_sdpa_with_kv_cache -X --xnnpack-extended-ops --max_context_length 1024 --max_seq_length 128 --dtype fp32 --metadata \'{"get_bos_id":199999, "get_eos_ids":[200020,199999]}\'', shell=True, check=True)
 
 """And we have the file `qwen3_0.6B_model.pte` of around 472MB!"""
 
-!ls -l -h qwen3_0.6B_model.pte
+subprocess.run('ls -l -h qwen3_0.6B_model.pte', shell=True, check=True)
 
 """And we're done! If you have any questions on Unsloth, we have a [Discord](https://discord.gg/unsloth) channel! If you find any bugs or want to keep updated with the latest LLM stuff, or need help, join projects etc, feel free to join our Discord!
 
